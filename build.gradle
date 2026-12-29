@@ -1,0 +1,58 @@
+/*
+ * Loot and Beam - Plugin Hub build file.
+ *
+ * Hub shape: compileOnly net.runelite:client (the client and everything it brings - gson, guice,
+ * okhttp, okio, slf4j, guava - is PROVIDED by the host and never bundled), lombok for three lookup
+ * classes, the JUnit 4 + Mockito 4.11 test set, Java release 11 bytecode.
+ *
+ * The manifest says build=standard: the Hub uses its own template and ignores this file, which is for
+ * local builds only. Nothing outside what that template grants may be added here.
+ *
+ * The client version is pinned below, so an offline build finds it. Pass -PruneLiteVersion=<version> to try another.
+ */
+plugins {
+	id 'java'
+}
+
+repositories {
+	maven {
+		url = 'https://repo.runelite.net'
+		content {
+			includeGroupByRegex("net\\.runelite.*")
+		}
+	}
+	mavenCentral()
+}
+
+def runeLiteVersion = project.findProperty('runeLiteVersion') ?: '1.13.10'
+
+dependencies {
+	compileOnly group: 'net.runelite', name: 'client', version: runeLiteVersion
+
+	compileOnly 'org.projectlombok:lombok:1.18.30'
+	annotationProcessor 'org.projectlombok:lombok:1.18.30'
+
+	testImplementation 'junit:junit:4.12'
+	// Mockito 4.11.0 (JDK 17-safe; RuneLite itself pins 3.1.0, which predates JDK 17).
+	testImplementation 'org.mockito:mockito-core:4.11.0'
+	testImplementation group: 'net.runelite', name: 'client', version: runeLiteVersion
+}
+
+group = 'com.lootandbeam'
+// Equal to Version.CURRENT and to version= in runelite-plugin.properties (VersionTest).
+version = '1.0.0'
+
+// The packager reads runelite-plugin.properties from the REPO ROOT; LootAndBeamWiringTest reads it
+// back off the CLASSPATH (`/runelite-plugin.properties`) to prove the plugin class is listed and
+// that build=standard. One file, both readers - a second copy under src/main/resources would drift.
+processResources {
+	from(rootDir) {
+		include 'runelite-plugin.properties'
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	// Hub rule: every class must be Java 11 bytecode or lower.
+	options.release.set(11)
+}
