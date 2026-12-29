@@ -7,15 +7,17 @@ import java.awt.Polygon;
 import java.awt.RenderingHints;
 import java.awt.event.ActionListener;
 import java.awt.image.BufferedImage;
+import java.util.function.Consumer;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import net.runelite.client.ui.ColorScheme;
 
 /**
  * The priority star and the alert bell, shared by the Items rows and the Build tab's For line: gold and filled
- * while on, a grey outline while off. Both are drawn, because the game's font has neither glyph.
+ * while on, a grey outline while off. Both are drawn, because the game's font has neither glyph. The bell on screen is
+ * the same one.
  */
-final class MarkButtons {
+public final class MarkButtons {
 	static final int WIDTH = 17;
 	static final String PRIORITY_OFF_TIP = "Priority: this drop always shows first";
 	static final String PRIORITY_ON_TIP = "Priority drop. Click to take the mark off";
@@ -53,29 +55,36 @@ final class MarkButtons {
 			double r = i % 2 == 0 ? 5.5 : 2.5;
 			p.addPoint((int) Math.round(5.5 + r * Math.cos(angle)), (int) Math.round(5.5 + r * Math.sin(angle)));
 		}
-		return draw(on, p, false);
+		return draw(g -> paint(g, on, p));
 	}
 
 	private static ImageIcon bell(boolean on) {
+		return draw(g -> paintBell(g, on));
+	}
+
+	/** Paints the bell into 12 x 12. */
+	public static void paintBell(Graphics2D g, boolean on) {
 		// The dome and its flared rim; the clapper goes under it.
 		Polygon p = new Polygon(new int[]{5, 6, 8, 9, 9, 11, 0, 2, 2, 3},
 			new int[]{0, 0, 2, 4, 6, 9, 9, 6, 4, 2}, 10);
-		return draw(on, p, true);
+		paint(g, on, p);
+		g.fillRect(4, 10, 4, 2);
 	}
 
-	private static ImageIcon draw(boolean on, Polygon shape, boolean clapper) {
+	private static void paint(Graphics2D g, boolean on, Polygon shape) {
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g.setColor(on ? ON_COLOUR : ColorScheme.LIGHT_GRAY_COLOR);
+		if (on) {
+			g.fillPolygon(shape);
+		}
+		g.drawPolygon(shape);
+	}
+
+	private static ImageIcon draw(Consumer<Graphics2D> painter) {
 		BufferedImage img = new BufferedImage(12, 12, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = img.createGraphics();
 		try {
-			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-			g.setColor(on ? ON_COLOUR : ColorScheme.LIGHT_GRAY_COLOR);
-			if (on) {
-				g.fillPolygon(shape);
-			}
-			g.drawPolygon(shape);
-			if (clapper) {
-				g.fillRect(4, 10, 4, 2);
-			}
+			painter.accept(g);
 		} finally {
 			g.dispose();
 		}

@@ -7,7 +7,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Insets;
 import java.awt.event.MouseEvent;
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -33,8 +33,8 @@ import net.runelite.client.ui.FontManager;
 
 /**
  * The settings menu and the support pair that opens it (the Discord mark beside the settings icon). In order: the
- * header, the two beam switches, the alert sound submenu with its volume row, the sidebar icon submenu, then the OK
- * row. Ticks and radio rows
+ * header, the two beam switches, the alert sound submenu with its volume row, when a monster's menu has "Lookup
+ * Drops", the sidebar icon submenu, then the OK row. Ticks and radio rows
  * never close the menu, and every opening reads the settings afresh. It only writes settings: the plugin's
  * ConfigChanged handler acts on them, so a sound picked here plays once, as one picked on RuneLite's page does.
  */
@@ -43,6 +43,8 @@ final class SettingsMenu {
 	static final String SHOW_BEAMS_TEXT = "Show loot beams";
 	static final String OWN_DROPS_TEXT = "Own drops only";
 	static final String ALERT_TITLE = "Alert sound";
+	static final String BELL_TITLE = "Bell on screen";
+	static final String LOOKUP_TITLE = "Lookup Drops";
 	static final String VOLUME_TEXT = "Volume";
 	static final String PLAY_TEXT = "Play";
 	static final String RESET_TEXT = "Reset to default";
@@ -60,8 +62,9 @@ final class SettingsMenu {
 	private final JPopupMenu menu = new JPopupMenu();
 	private final JCheckBoxMenuItem showBeams;
 	private final JCheckBoxMenuItem ownDrops;
-	private final JMenu alertMenu = new JMenu(ALERT_TITLE);
-	private final Map<AlertSound, JRadioButtonMenuItem> sounds = new EnumMap<>(AlertSound.class);
+	private final Choice<AlertSound> alertMenu;
+	private final Choice<LootAndBeamConfig.AlertBell> bellMenu;
+	private final Choice<LootAndBeamConfig.RightClickMenuOption> lookupMenu;
 	private final JSlider volume = new JSlider(0, 100);
 	private final JLabel volumeNow = new JLabel();
 	private final SidebarIconMenu<LootAndBeamConfig.SidebarIcon> iconMenu;
@@ -86,7 +89,10 @@ final class SettingsMenu {
 		this.ownDrops = tick(OWN_DROPS_TEXT, "ownDropsOnly");
 		this.iconMenu = new SidebarIconMenu<>(LootAndBeamConfig.SidebarIcon.values(), NavIcon::create,
 			icon -> write.accept(LootAndBeamConfig.SIDEBAR_ICON, icon));
-		buildAlertMenu();
+		this.alertMenu = new Choice<>(ALERT_TITLE, "alertSound", AlertSound.values());
+		this.bellMenu = new Choice<>(BELL_TITLE, "alertBell", LootAndBeamConfig.AlertBell.values());
+		this.lookupMenu = new Choice<>(LOOKUP_TITLE, "rightClickMenuOption",
+			LootAndBeamConfig.RightClickMenuOption.values());
 		buildMenu();
 		this.supportPair = support.supportPair(settingsIcon());
 	}
@@ -105,9 +111,9 @@ final class SettingsMenu {
 	private void refresh() {
 		showBeams.setSelected(config.enableBeams());
 		ownDrops.setSelected(config.ownDropsOnly());
-		AlertSound sound = config.alertSound();
-		alertMenu.setText(ALERT_TITLE + ": " + sound);
-		sounds.get(sound).setSelected(true);
+		alertMenu.show(config.alertSound());
+		bellMenu.show(config.alertBell());
+		lookupMenu.show(config.rightClickMenuOption());
 		volume.setValue(config.alertVolume());
 		// a value the slider already stands on tells no listener
 		volumeNow.setText(volume.getValue() + "%");
@@ -123,6 +129,8 @@ final class SettingsMenu {
 		menu.addSeparator();
 		menu.add(alertMenu);
 		menu.add(volumeRow());
+		menu.add(bellMenu);
+		menu.add(lookupMenu);
 		menu.add(iconMenu);
 		menu.addSeparator();
 		menu.add(okRow());
@@ -145,21 +153,6 @@ final class SettingsMenu {
 		Tick item = new Tick(text);
 		item.addActionListener(e -> write.accept(key, item.isSelected()));
 		return item;
-	}
-
-	private void buildAlertMenu() {
-		alertMenu.setFont(menuFont());
-		ButtonGroup group = new ButtonGroup();
-		for (AlertSound sound : AlertSound.values()) {
-			Radio item = new Radio(sound.toString());
-			item.addActionListener(e -> {
-				alertMenu.setText(ALERT_TITLE + ": " + sound);
-				write.accept("alertSound", sound);
-			});
-			group.add(item);
-			sounds.put(sound, item);
-			alertMenu.add(item);
-		}
 	}
 
 	/** The alert volume: a slider that writes where it is let go, its value, and "Play" to hear it. */
@@ -259,6 +252,33 @@ final class SettingsMenu {
 		}
 		e.consume();
 		return true;
+	}
+
+	/** A submenu that picks one value of a setting; its own row names the value picked. */
+	private final class Choice<E> extends JMenu {
+		private final String title;
+		private final Map<E, Radio> rows = new HashMap<>();
+
+		Choice(String title, String key, E[] values) {
+			this.title = title;
+			setFont(menuFont());
+			ButtonGroup group = new ButtonGroup();
+			for (E value : values) {
+				Radio row = new Radio(value.toString());
+				row.addActionListener(e -> {
+					show(value);
+					write.accept(key, value);
+				});
+				group.add(row);
+				rows.put(value, row);
+				add(row);
+			}
+		}
+
+		void show(E value) {
+			setText(title + ": " + value);
+			rows.get(value).setSelected(true);
+		}
 	}
 
 	private static final class Tick extends JCheckBoxMenuItem {

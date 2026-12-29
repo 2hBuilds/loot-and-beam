@@ -21,6 +21,8 @@ Every item gets its own look, and an alert if you want one.
   **quantity** and a **VALUE** per row taken from RuneLite's own Grand Exchange guide price and drawn in the
   game's coin-stack colours.
 - Search an **item** instead and get the wiki's item-sources view — everything that drops it.
+- **Shift + right-click a monster** in the game and pick "Lookup Drops" to open its table. To see it on every right-click, or
+  never, change "Lookup Drops" in the sidebar's settings menu.
 - Suggestions appear while you type, and a near miss gets a "did you mean".
 - Sort the table by price, or flatten the whole thing into one list ordered by value.
 - Grid or list view, pinned sections, excluded monsters, and a colour for each rarity band.
@@ -45,6 +47,9 @@ Every item gets its own look, and an alert if you want one.
   treated the same way whatever its price. Good for a clue scroll or an untradeable.
 - Turn on the **bell** for an item and a sound plays when it drops for you, with a line in chat. Pick the sound
   in the sidebar's settings menu, drag the volume and press Play to hear it; a screen flash and a tray notice are there if you want them.
+- A **gold bell** shows on screen from that drop until you pick it up or it disappears. Hold Alt to drag it where you
+  want it. "Bell on screen" in the sidebar's settings menu can keep it there all the time, grey when nothing
+  is down, or turn it off.
 
 ### Made to run on any computer
 
@@ -70,7 +75,7 @@ Everything is under **2h Loot and Beam** in the RuneLite settings panel:
 
 | | |
 | --- | --- |
-| **Drop panel** | default view (grid/list), rarity and quantity display, gp value on/off and which price, the three value colours, the three rarity colours, sort order, items per row, pinned sections, excluded monsters, item links |
+| **Drop panel** | default view (grid/list), rarity and quantity display, gp value on/off and which price, the three value colours, the three rarity colours, sort order, items per row, pinned sections, right-click menu for monsters, excluded monsters, item links |
 | **Loot beams** | show loot beams, **own drops only**, **effects on screen**, **big drop value**, alert sound and volume, drop alert, animated effect pictures |
 | **Marking** | mark items from the inventory, colour marked items in menus |
 

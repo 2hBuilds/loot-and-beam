@@ -15,7 +15,7 @@
 
 ## Quick guide
 
-1. **Look up.** Open the sidebar and type a monster.
+1. **Look up.** Open the sidebar and type a monster. Or hold shift, right-click one in the game and pick "Lookup Drops".
 2. **Pick.** Click "Set beam" on a drop. Or hold shift and right-click an item in your inventory.
 3. **Build.** Choose an effect, then its colour and size. Add rings of pets if you like.
 4. **Save.** The item now has its beam, every time it drops.
@@ -95,6 +95,7 @@
 
 - **13 sounds.** Gentle ones: piano, classical guitar, chimes, music box and harp. Triumphant ones: level up, fanfare, epic drop, ka-ching, treasure, jackpot, choir and retro win. Or none.
 - **Your volume.** Drag the slider in the sidebar's settings menu. The sound plays when you let go, and **Play** plays it again.
+- **A gold bell on screen** until you pick the drop up or it disappears. Hold Alt to drag it where you like.
 
 </td>
 <td width="28"></td>

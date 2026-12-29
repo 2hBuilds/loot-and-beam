@@ -64,6 +64,7 @@ import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.DrawManager;
 import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.components.colorpicker.ColorPickerManager;
 import net.runelite.client.util.LinkBrowser;
 import okhttp3.OkHttpClient;
@@ -124,7 +125,7 @@ public class LootAndBeamPlugin extends Plugin {
 		"defaultViewOption", "showRarity", "showQuantity", "showPrice", "priceType", "rightClickMenuOption",
 		"excludedMonsters", "pinnedSubTables", "disableItemLinks", "gridRowOption", "commonColor", "rareColor",
 		"superRareColor", "priceColor", "valueColourMid", "valueColourHigh", "dropSort", "enableBeams",
-		"ownDropsOnly", "screenBudget", "bigDropValue", "alertSound", "alertVolume", "alertNotification",
+		"ownDropsOnly", "screenBudget", "bigDropValue", "alertSound", "alertVolume", "alertNotification", "alertBell",
 		"animateGrid", "markFromInventory", "menuHighlight", "menuColour", LootAndBeamConfig.SIDEBAR_ICON
 	};
 
@@ -191,6 +192,10 @@ public class LootAndBeamPlugin extends Plugin {
 	@Inject private Notifier notifier;
 
 	@Inject private AlertPlayer alertPlayer;
+
+	@Inject private OverlayManager overlayManager;
+
+	@Inject private LootBellOverlay bell;
 
 	/**
 	 * Set while a {@link #rescan} is queued on the client thread, so a burst of store changes costs ONE walk of
@@ -300,6 +305,7 @@ public class LootAndBeamPlugin extends Plugin {
 		shownIcon = config.sidebarIcon();
 		navButton = navigationButton(shownIcon);
 		clientToolbar.addNavigation(navButton);
+		overlayManager.add(bell);
 		log.info("{} {} started on RuneLite {}", Constants.PLUGIN_NAME, Version.CURRENT,
 			RuneLiteProperties.getVersion());
 
@@ -423,6 +429,7 @@ public class LootAndBeamPlugin extends Plugin {
 			panel = null;
 		}
 		lookupPanel = null;
+		overlayManager.remove(bell);
 		// shutDown runs on the EDT; the gate is only ever touched on the client thread, so it is cleared there.
 		// ClientThread's queue is FIFO: a restart's own clientThread.invoke (suppressFrom) queues behind this.
 		clientThread.invokeLater(() -> {
@@ -430,6 +437,7 @@ public class LootAndBeamPlugin extends Plugin {
 			beamManager.removeAll();
 			gate.clear();
 			dropAlerts.stop();
+			bell.clear();
 		});
 		// The store answers ClientShutdown itself (the client never calls shutDown on exit, and it
 		// unregisters this plugin from the event bus before shutDown, so a subscriber here would miss an exit
@@ -524,6 +532,7 @@ public class LootAndBeamPlugin extends Plugin {
 				// once per scene load, because that is the only way the pile can be beamed at all.
 				beamManager.removeAll();
 				gate.clear();
+				bell.clear();
 				break;
 			default:
 				break;
@@ -538,6 +547,7 @@ public class LootAndBeamPlugin extends Plugin {
 	@Subscribe public void onWorldViewUnloaded(WorldViewUnloaded event) {
 		beamManager.dropWorldView(event.getWorldView().getId());
 		gate.dropWorldView(event.getWorldView().getId());
+		bell.dropWorldView(event.getWorldView().getId());
 		queueLayout();
 	}
 
@@ -582,23 +592,36 @@ public class LootAndBeamPlugin extends Plugin {
 
 	/** Client thread. Records your own (or your group's) pile: one that landed, or one that {@code grew}. */
 	private void noteForAlert(Tile tile, TileItem item, int landed, int grew) {
-		if (item.getOwnership() != TileItem.OWNERSHIP_SELF && item.getOwnership() != TileItem.OWNERSHIP_GROUP) {
+		if (!isYours(item)) {
 			return;
 		}
+		bell.landed(tile);
 		int canonical = itemManager.canonicalize(item.getId());
-		Assignment a = store.getAssignment(canonical);
-		String name = a == null || !a.isAlert() ? null : a.itemName == null ? "Item " + canonical : a.itemName;
+		String name = alertName(item);
 		dropAlerts.spawned(client.getTickCount(), tile.getWorldLocation(), canonical, item.getDespawnTime(), name,
 			landed);
 		dropAlerts.grew(client.getTickCount(), name, grew);
 	}
 
-	/** One notification for everything that dropped this tick. */
+	private static boolean isYours(TileItem item) {
+		return item.getOwnership() == TileItem.OWNERSHIP_SELF || item.getOwnership() == TileItem.OWNERSHIP_GROUP;
+	}
+
+	/** The item's name when it is yours (or your group's) and its bell is on, else null. */
+	@Nullable private String alertName(TileItem item) {
+		int canonical = itemManager.canonicalize(item.getId());
+		Assignment a = isYours(item) ? store.getAssignment(canonical) : null;
+		return a == null || !a.isAlert() ? null : a.itemName == null ? "Item " + canonical : a.itemName;
+	}
+
+	/** One notification for everything that dropped this tick, and the bell. */
 	@Subscribe public void onGameTick(GameTick event) {
+		bell.tick(this::alertName);
 		String message = dropAlerts.flush(client.getTickCount());
 		if (message == null) {
 			return;
 		}
+		bell.glow();
 		Notification alert = config.alertNotification();
 		notifier.notify(alert, message);
 		if (alert.isEnabled()) {
@@ -906,10 +929,9 @@ public class LootAndBeamPlugin extends Plugin {
 			return;
 		}
 		MenuEntry[] menuEntries = event.getMenuEntries();
-		boolean shouldShowLookup = false;
-		String targetName = "";
-		int combatLevel = 0;
-		int monsterId = -1;
+		// All from ONE entry: several NPCs can lie under the mouse, and only some of them have drops.
+		MenuEntry found = null;
+		NPC monster = null;
 
 		for (MenuEntry menuEntry : menuEntries) {
 			MenuAction type = menuEntry.getType();
@@ -931,27 +953,24 @@ public class LootAndBeamPlugin extends Plugin {
 				continue;
 			}
 			String option = menuEntry.getOption();
-			combatLevel = target.getCombatLevel();
-			monsterId = target.getId();
-			if (("Attack".equals(option) && combatLevel > 0) || "Pickpocket".equals(option)) {
-				shouldShowLookup = true;
-				targetName = target.getName();
+			if (("Attack".equals(option) && target.getCombatLevel() > 0) || "Pickpocket".equals(option)) {
+				found = menuEntry;
+				monster = target;
 			}
 		}
 
-		if (!shouldShowLookup || isMonsterExcluded(targetName)) {
+		if (found == null || isMonsterExcluded(monster.getName())) {
 			return;
 		}
-		MenuEntry last = menuEntries[menuEntries.length - 1];
-		String name = targetName;
-		int level = combatLevel;
-		int id = monsterId;
+		String name = monster.getName();
+		int level = monster.getCombatLevel();
+		int id = monster.getId();
 		client.getMenu()
 			.createMenuEntry(menuEntries.length - 2)
 			.setOption("Lookup Drops")
-			.setTarget(last.getTarget())
-			.setIdentifier(last.getIdentifier())
-			.setParam1(last.getParam1())
+			.setTarget(found.getTarget())
+			.setIdentifier(found.getIdentifier())
+			.setParam1(found.getParam1())
 			.setType(MenuAction.of(MenuAction.RUNELITE.getId()))
 			.onClick(evt -> {
 				selectNavButton();

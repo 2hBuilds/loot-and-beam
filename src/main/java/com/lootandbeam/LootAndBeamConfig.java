@@ -63,9 +63,35 @@ import static com.lootandbeam.lookup.utils.Constants.*;
  */
 @ConfigGroup(Constants.CONFIG_GROUP) public interface LootAndBeamConfig extends Config {
 	enum RightClickMenuOption {
-		ALWAYS_SHOW,
-		HOLD_SHIFT,
-		DISABLE
+		HOLD_SHIFT("Hold shift"),
+		ALWAYS_SHOW("Always"),
+		DISABLE("Never");
+
+		private final String words;
+
+		RightClickMenuOption(String words) {
+			this.words = words;
+		}
+
+		@Override public String toString() {
+			return words;
+		}
+	}
+
+	enum AlertBell {
+		WITH_A_DROP("With a drop"),
+		ALWAYS("Always"),
+		NEVER("Never");
+
+		private final String words;
+
+		AlertBell(String words) {
+			this.words = words;
+		}
+
+		@Override public String toString() {
+			return words;
+		}
 	}
 
 	@ConfigItem(
@@ -194,10 +220,10 @@ import static com.lootandbeam.lookup.utils.Constants.*;
 		position = 5,
 		keyName = "rightClickMenuOption",
 		name = "Right click menu",
-		description = "Control when the right-click menu option is shown for monsters"
+		description = "When to show \"Lookup Drops\" as you right-click a monster: only while you hold shift, always, or never"
 	)
 	default RightClickMenuOption rightClickMenuOption() {
-		return RightClickMenuOption.ALWAYS_SHOW;
+		return RightClickMenuOption.HOLD_SHIFT;
 	}
 
 	@ConfigItem(
@@ -485,10 +511,21 @@ import static com.lootandbeam.lookup.utils.Constants.*;
 	}
 
 	@ConfigItem(
+		keyName = "alertBell",
+		name = "Bell on screen",
+		description = "A gold bell while an item with its bell on lies on the ground. Pick Always to place it: hold Alt and drag",
+		position = 58,
+		section = beamsSection
+	)
+	default AlertBell alertBell() {
+		return AlertBell.WITH_A_DROP;
+	}
+
+	@ConfigItem(
 		keyName = "animateGrid",
 		name = "Animate effect pictures",
 		description = "Play the effect and preset pictures all the time instead of only under the mouse",
-		position = 58,
+		position = 59,
 		section = beamsSection
 	)
 	default boolean animateGrid() {
@@ -513,7 +550,7 @@ import static com.lootandbeam.lookup.utils.Constants.*;
 		name = "Mark items from inventory",
 		description = "Shift + right-click an item you are carrying to give it a beam and orbit,"
 			+ " then drop it to see the effect",
-		position = 59,
+		position = 60,
 		section = beamsSection
 	)
 	default boolean markFromInventory() {
@@ -534,7 +571,7 @@ import static com.lootandbeam.lookup.utils.Constants.*;
 		name = "Colour marked items in menus",
 		description = "Right-click menu and hover text of an item that has a beam use the colour below,"
 			+ " so it stands out in a big pile",
-		position = 60,
+		position = 61,
 		section = beamsSection
 	)
 	default boolean menuHighlight() {
@@ -552,7 +589,7 @@ import static com.lootandbeam.lookup.utils.Constants.*;
 		keyName = "menuColour",
 		name = "Marked item colour",
 		description = "The colour a marked item's menu lines and hover text are painted in",
-		position = 61,
+		position = 62,
 		section = beamsSection
 	)
 	default Color menuColour() {
